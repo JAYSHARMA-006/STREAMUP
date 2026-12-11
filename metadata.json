@@ -1,0 +1,6 @@
+{
+  "name": "STREAM UP",
+  "description": "Your Stream, Your Earnings. Creator-first live-only streaming platform with LiveKit broadcasts, real-time chat, Superchats, Live Battle Mode, Fan Clubs, and instant creator monetization.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

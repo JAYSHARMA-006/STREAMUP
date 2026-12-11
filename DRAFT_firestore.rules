@@ -1,0 +1,384 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Strict CEO Clearance — Completely Separate from Regular Admin
+    function isCeo() {
+      return isEmailVerified() &&
+        request.auth.token.email == 'jay2182006@gmail.com' &&
+        exists(/databases/$(database)/documents/ceo_registry/$(request.auth.uid));
+    }
+
+    // Regular Admin Clearance (CEO-appointed active admins only)
+    function isAdmin() {
+      return isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isGovernance() {
+      return isCeo() || isAdmin();
+    }
+
+    // Validation Helpers
+    function isValidProfile(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'displayName', 'avatarUrl', 'role', 'accountStatus', 'rewardPoints', 'badges', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() <= 128 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64 &&
+        data.role in ['viewer', 'creator', 'admin', 'ceo'] &&
+        (!('accountStatus' in data) || data.accountStatus in ['active', 'suspended']) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 512)) &&
+        (!('rewardPoints' in data) || (data.rewardPoints is number && data.rewardPoints >= 0)) &&
+        (!('badges' in data) || (data.badges is list && data.badges.size() <= 20));
+    }
+
+    function isValidPrivateProfile(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly(['uid', 'email', 'kycStatus', 'panLast4', 'updatedAt']) &&
+        data.uid is string && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 160 &&
+        (!('kycStatus' in data) || data.kycStatus in ['unverified', 'pending', 'verified']) &&
+        (!('panLast4' in data) || (data.panLast4 is string && data.panLast4.size() <= 4));
+    }
+
+    function isValidChannel(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'username', 'isLive', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'username', 'description', 'avatarUrl', 'bannerUrl', 'followersCount', 'totalLiveSessions', 'totalStreamingHours', 'totalEarningsInr', 'isLive', 'isVerified', 'isNewCreator', 'isSuspended', 'monetizationStatus', 'policyViolationsCount', 'createdAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.ownerId is string && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.isLive is bool &&
+        (!('isSuspended' in data) || data.isSuspended is bool) &&
+        (!('monetizationStatus' in data) || data.monetizationStatus in ['not_applied', 'pending', 'approved', 'rejected', 'suspended']) &&
+        (!('policyViolationsCount' in data) || (data.policyViolationsCount is number && data.policyViolationsCount >= 0)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 512)) &&
+        (!('bannerUrl' in data) || (data.bannerUrl is string && data.bannerUrl.size() <= 512));
+    }
+
+    function isValidStream(data) {
+      return data.keys().hasAll(['id', 'channelId', 'creatorId', 'title', 'category', 'status', 'startedAt']) &&
+        data.keys().hasOnly(['id', 'channelId', 'creatorId', 'title', 'description', 'category', 'status', 'viewerCount', 'quality', 'superchatGoalTitle', 'superchatGoalTargetInr', 'superchatGoalCurrentInr', 'startedAt', 'endedAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.channelId is string && data.channelId.size() <= 128 &&
+        data.creatorId is string && data.creatorId.size() <= 128 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 64 &&
+        data.status in ['live', 'ended'] &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+        (!('quality' in data) || data.quality in ['480p', '720p', '1080p']);
+    }
+
+    function isValidLiveMessage(data) {
+      return data.keys().hasAll(['id', 'streamId', 'senderId', 'senderName', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'streamId', 'senderId', 'senderName', 'message', 'isSuperchat', 'superchatAmountInr', 'createdAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.streamId is string && data.streamId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 64 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.keys().hasAll(['id', 'creatorId', 'amountInr', 'method', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'creatorId', 'amountInr', 'method', 'destinationMasked', 'status', 'createdAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.creatorId is string && data.creatorId.size() <= 128 &&
+        data.amountInr is number && data.amountInr >= 500 &&
+        data.method in ['upi', 'bank_transfer'] &&
+        data.status in ['pending', 'approved', 'rejected', 'paid'] &&
+        (!('destinationMasked' in data) || (data.destinationMasked is string && data.destinationMasked.size() <= 120));
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.reporterId is string && data.reporterId.size() <= 128 &&
+        data.targetType in ['stream', 'user', 'message'] &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 400 &&
+        data.status in ['open', 'reviewed', 'resolved'];
+    }
+
+    function isValidMonetizationApp(data) {
+      return data.keys().hasAll(['id', 'channelId', 'creatorId', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'channelId', 'creatorId', 'status', 'reason', 'reviewedBy', 'reviewedAt', 'createdAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.channelId is string && data.channelId.size() <= 128 &&
+        data.creatorId is string && data.creatorId.size() <= 128 &&
+        data.status in ['pending', 'approved', 'rejected', 'suspended'] &&
+        (!('reason' in data) || (data.reason is string && data.reason.size() <= 400));
+    }
+
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'permissions', 'status', 'appointedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'permissions', 'status', 'appointedBy', 'lastActiveAt', 'createdAt']) &&
+        data.uid is string && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.permissions is list && data.permissions.size() <= 10 &&
+        data.status in ['active', 'revoked'] &&
+        data.appointedBy is string && data.appointedBy.size() <= 128;
+    }
+
+    // Profiles (Public non-PII) & Split Private PII
+    match /profiles/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isCeo());
+      allow create: if isValidId(uid) && isOwner(uid) && isValidProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role in ['viewer', 'creator'] &&
+        (!('accountStatus' in incoming()) || incoming().accountStatus == 'active') &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isValidProfile(incoming()) && (
+        isCeo() ||
+        (isOwner(uid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().role in ['viewer', 'creator'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'avatarUrl', 'role', 'updatedAt']) &&
+          incoming().updatedAt == request.time)
+      );
+
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isGovernance());
+        allow list: if isValidId(uid) && (isOwner(uid) || isGovernance());
+        allow create: if isValidId(uid) && isValidId(docId) && isOwner(uid) && isValidPrivateProfile(incoming()) && incoming().uid == request.auth.uid;
+        allow update: if isValidId(uid) && isValidId(docId) && isValidPrivateProfile(incoming()) && (
+          isGovernance() ||
+          (isOwner(uid) && incoming().uid == existing().uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'panLast4', 'updatedAt']))
+        );
+      }
+    }
+
+    // CEO Clearance Registry (Server-provisioned only, read by verified CEO owner only)
+    match /ceo_registry/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid) && isEmailVerified() && request.auth.token.email == 'jay2182006@gmail.com';
+    }
+
+    // CEO Login & MFA Audit History (CEO-only read, server-written)
+    match /ceo_login_history/{entryId} {
+      allow get, list: if isCeo();
+    }
+
+    // Admin registry (Appointed & revoked exclusively by CEO)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isCeo());
+      allow list: if isCeo();
+      allow create, update: if isValidId(uid) && isCeo() && isValidAdminAccount(incoming());
+      allow delete: if isValidId(uid) && isCeo();
+    }
+
+    // Monetization Applications (CEO-governed)
+    match /monetization_applications/{appId} {
+      allow get: if isValidId(appId) && isSignedIn() && (resource.data.creatorId == request.auth.uid || isCeo());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isCeo());
+      allow create: if isValidId(appId) && isEmailVerified() && isValidMonetizationApp(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(appId) && isCeo() && isValidMonetizationApp(incoming());
+    }
+
+    // Channels & Followers
+    match /channels/{channelId} {
+      allow get: if isValidId(channelId);
+      allow list: if resource.data.isLive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isGovernance();
+      allow create: if isValidId(channelId) && isEmailVerified() && isValidChannel(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().isVerified == false &&
+        (!('monetizationStatus' in incoming()) || incoming().monetizationStatus == 'not_applied') &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(channelId) && isValidChannel(incoming()) && (
+        isCeo() ||
+        (isAdmin() &&
+          incoming().monetizationStatus == existing().monetizationStatus) ||
+        (isOwner(existing().ownerId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().isVerified == existing().isVerified &&
+          incoming().monetizationStatus == existing().monetizationStatus &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'avatarUrl', 'bannerUrl', 'isLive']))
+      );
+
+      match /followers/{followerId} {
+        allow get: if isValidId(channelId) && isValidId(followerId) && isSignedIn();
+        allow list: if isValidId(channelId) && isSignedIn() && (resource.data.followerId == request.auth.uid || get(/databases/$(database)/documents/channels/$(channelId)).data.ownerId == request.auth.uid);
+        allow create: if isValidId(channelId) && isValidId(followerId) && isOwner(followerId) &&
+          exists(/databases/$(database)/documents/channels/$(channelId)) &&
+          incoming().followerId == request.auth.uid &&
+          incoming().channelId == channelId &&
+          incoming().createdAt == request.time;
+        allow delete: if isValidId(channelId) && isValidId(followerId) && isOwner(followerId);
+      }
+    }
+
+    // Live-only Streams & Viewers & Messages
+    match /streams/{streamId} {
+      allow get: if isValidId(streamId);
+      allow list: if resource.data.status == 'live' || (isSignedIn() && resource.data.creatorId == request.auth.uid) || isGovernance();
+      allow create: if isValidId(streamId) && isEmailVerified() && isValidStream(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().status == 'live' &&
+        incoming().startedAt == request.time &&
+        exists(/databases/$(database)/documents/channels/$(incoming().channelId)) &&
+        get(/databases/$(database)/documents/channels/$(incoming().channelId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(streamId) && isValidStream(incoming()) && (
+        isGovernance() ||
+        (isOwner(existing().creatorId) &&
+          existing().status == 'live' &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().channelId == existing().channelId &&
+          incoming().startedAt == existing().startedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'status', 'quality', 'endedAt']))
+      );
+
+      match /viewers/{viewerId} {
+        allow get, create, delete: if isValidId(streamId) && isValidId(viewerId) && isOwner(viewerId);
+        allow list: if isValidId(streamId) && isSignedIn() && resource.data.uid == request.auth.uid;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(streamId) && isValidId(messageId);
+        allow list: if isValidId(streamId) && resource.data.streamId == streamId;
+        allow create: if isValidId(streamId) && isValidId(messageId) && isEmailVerified() && isValidLiveMessage(incoming()) &&
+          incoming().streamId == streamId &&
+          incoming().senderId == request.auth.uid &&
+          incoming().isSuperchat == false &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/streams/$(streamId)).data.status == 'live';
+      }
+    }
+
+    // Financial collections (server-verified writes only)
+    match /superchats/{superchatId} {
+      allow get: if isValidId(superchatId) && isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.creatorId == request.auth.uid || isGovernance());
+      allow list: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.creatorId == request.auth.uid || isGovernance());
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (resource.data.userId == request.auth.uid || isGovernance());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isGovernance());
+    }
+
+    match /wallets/{creatorId} {
+      allow get: if isValidId(creatorId) && (isOwner(creatorId) || isGovernance());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isGovernance());
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (resource.data.creatorId == request.auth.uid || isGovernance());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isGovernance());
+      allow create: if isValidId(withdrawalId) && isEmailVerified() && isValidWithdrawal(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(withdrawalId) && isValidWithdrawal(incoming()) && isGovernance();
+    }
+
+    // Fan Clubs & Memberships
+    match /fan_clubs/{channelId} {
+      allow get: if isValidId(channelId);
+      allow list: if resource.data.monthlyPriceInr > 0;
+      allow create, update: if isValidId(channelId) && isEmailVerified() && (
+        isGovernance() ||
+        (incoming().creatorId == request.auth.uid &&
+          get(/databases/$(database)/documents/channels/$(channelId)).data.ownerId == request.auth.uid)
+      );
+
+      match /memberships/{memberId} {
+        allow get: if isValidId(channelId) && isValidId(memberId) && (isOwner(memberId) || isGovernance());
+        allow list: if isValidId(channelId) && isSignedIn() && (resource.data.memberId == request.auth.uid || isGovernance());
+      }
+    }
+
+    // Battles, Collaborations, Sponsorships
+    match /battles/{battleId} {
+      allow get: if isValidId(battleId);
+      allow list: if resource.data.status in ['active', 'completed'];
+    }
+
+    match /collaborations/{collabId} {
+      allow get: if isValidId(collabId) && isSignedIn() && (resource.data.hostId == request.auth.uid || resource.data.guestId == request.auth.uid || isGovernance());
+      allow list: if isSignedIn() && (resource.data.hostId == request.auth.uid || resource.data.guestId == request.auth.uid || isGovernance());
+    }
+
+    match /sponsorships/{sponsorshipId} {
+      allow get: if isValidId(sponsorshipId);
+      allow list: if resource.data.status in ['open', 'active', 'completed'];
+      allow create, update: if isValidId(sponsorshipId) && isGovernance();
+
+      match /applications/{appId} {
+        allow get: if isValidId(sponsorshipId) && isValidId(appId) && isSignedIn() && (resource.data.creatorId == request.auth.uid || isGovernance());
+        allow list: if isValidId(sponsorshipId) && isSignedIn() && (resource.data.creatorId == request.auth.uid || isGovernance());
+        allow create: if isValidId(sponsorshipId) && isValidId(appId) && isEmailVerified() && incoming().creatorId == request.auth.uid && incoming().status == 'applied';
+      }
+    }
+
+    // Notifications & Reports
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (resource.data.userId == request.auth.uid || isGovernance());
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isValidId(notifId) && isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+    }
+
+    match /reports/{reportId} {
+      allow get, list: if isGovernance();
+      allow create: if isValidId(reportId) && isEmailVerified() && isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isValidReport(incoming()) && isGovernance();
+    }
+
+    // Categories, Platform Settings & Immutable Audit Logs
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if resource.data.name is string;
+      allow write: if isGovernance();
+    }
+
+    match /platform_settings/{settingId} {
+      allow get, list: if isGovernance();
+      allow write: if isCeo();
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list, create: if isGovernance();
+    }
+  }
+}

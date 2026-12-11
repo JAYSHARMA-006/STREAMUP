@@ -1,0 +1,504 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Public user profile metadata without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
+        "role": { "type": "string", "enum": ["viewer", "creator", "admin", "ceo"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "rewardPoints": { "type": "number" },
+        "badges": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "role", "createdAt"]
+    },
+    "PrivateProfile": {
+      "title": "PrivateProfile",
+      "description": "Owner-only PII and KYC details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "kycStatus": { "type": "string", "enum": ["unverified", "pending", "verified"] },
+        "panLast4": { "type": "string", "maxLength": 4 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Channel": {
+      "title": "Channel",
+      "description": "Creator public broadcast channel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 600 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
+        "bannerUrl": { "type": "string", "maxLength": 512 },
+        "followersCount": { "type": "number" },
+        "totalLiveSessions": { "type": "number" },
+        "totalStreamingHours": { "type": "number" },
+        "totalEarningsInr": { "type": "number" },
+        "isLive": { "type": "boolean" },
+        "isVerified": { "type": "boolean" },
+        "isNewCreator": { "type": "boolean" },
+        "isSuspended": { "type": "boolean" },
+        "monetizationStatus": { "type": "string", "enum": ["not_applied", "pending", "approved", "rejected", "suspended"] },
+        "policyViolationsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "username", "isLive", "createdAt"]
+    },
+    "Stream": {
+      "title": "Stream",
+      "description": "Live-only stream metadata without permanent video storage or VOD.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["live", "ended"] },
+        "viewerCount": { "type": "number" },
+        "quality": { "type": "string", "enum": ["480p", "720p", "1080p"] },
+        "superchatGoalTitle": { "type": "string", "maxLength": 120 },
+        "superchatGoalTargetInr": { "type": "number" },
+        "superchatGoalCurrentInr": { "type": "number" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "channelId", "creatorId", "title", "category", "status", "startedAt"]
+    },
+    "StreamViewer": {
+      "title": "StreamViewer",
+      "description": "Active viewer presence metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "joinedAt"]
+    },
+    "Follower": {
+      "title": "Follower",
+      "description": "Channel follow relationship.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "channelId", "createdAt"]
+    },
+    "LiveMessage": {
+      "title": "LiveMessage",
+      "description": "Real-time stream chat message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "streamId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 64 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isSuperchat": { "type": "boolean" },
+        "superchatAmountInr": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "streamId", "senderId", "senderName", "message", "createdAt"]
+    },
+    "Superchat": {
+      "title": "Superchat",
+      "description": "Verified Razorpay Superchat record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "streamId": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "amountInr": { "type": "number" },
+        "creatorShareInr": { "type": "number" },
+        "platformFeeInr": { "type": "number" },
+        "message": { "type": "string", "maxLength": 300 },
+        "razorpayOrderId": { "type": "string", "maxLength": 128 },
+        "razorpayPaymentId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "streamId", "creatorId", "senderId", "amountInr", "status", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial ledger entry for creator or viewer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["superchat_credit", "superchat_debit", "membership_credit", "withdrawal", "refund"] },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "pending", "failed", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "amountInr", "status", "createdAt"]
+    },
+    "CreatorWallet": {
+      "title": "CreatorWallet",
+      "description": "Creator earnings wallet balances.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "availableBalanceInr": { "type": "number" },
+        "pendingBalanceInr": { "type": "number" },
+        "totalEarnedInr": { "type": "number" },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "bankAccountMasked": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "availableBalanceInr", "pendingBalanceInr", "totalEarnedInr"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Creator payout withdrawal request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "amountInr": { "type": "number" },
+        "method": { "type": "string", "enum": ["upi", "bank_transfer"] },
+        "destinationMasked": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "amountInr", "method", "status", "createdAt"]
+    },
+    "MonetizationApplication": {
+      "title": "MonetizationApplication",
+      "description": "Creator monetization eligibility application reviewed exclusively by the CEO.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "reason": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "channelId", "creatorId", "status", "createdAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "CEO-managed administrator registry and granular permission set.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 64 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "permissions": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "appointedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "permissions", "status", "appointedBy", "createdAt"]
+    },
+    "CeoRegistry": {
+      "title": "CeoRegistry",
+      "description": "Server-provisioned CEO clearance record isolated from regular Admin accounts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 64 },
+        "role": { "type": "string", "enum": ["ceo"] }
+      },
+      "required": ["uid", "email", "displayName", "role"]
+    },
+    "CeoLoginActivity": {
+      "title": "CeoLoginActivity",
+      "description": "CEO authentication and MFA challenge audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "method": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["success", "failed", "challenge_issued", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "email", "method", "status", "createdAt"]
+    },
+    "FanClub": {
+      "title": "FanClub",
+      "description": "Creator Fan Club configuration.",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "clubName": { "type": "string", "maxLength": 80 },
+        "monthlyPriceInr": { "type": "number" },
+        "badgeLabel": { "type": "string", "maxLength": 32 },
+        "memberCount": { "type": "number" }
+      },
+      "required": ["channelId", "creatorId", "clubName", "monthlyPriceInr"]
+    },
+    "Membership": {
+      "title": "Membership",
+      "description": "Viewer Fan Club membership record.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "channelId", "status", "joinedAt"]
+    },
+    "CreatorBattle": {
+      "title": "CreatorBattle",
+      "description": "Live split-screen creator battle session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "hostCreatorId": { "type": "string", "maxLength": 128 },
+        "challengerCreatorId": { "type": "string", "maxLength": 128 },
+        "hostScoreInr": { "type": "number" },
+        "challengerScoreInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "active", "completed"] },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "endsAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "hostCreatorId", "challengerCreatorId", "status"]
+    },
+    "CreatorCollaboration": {
+      "title": "CreatorCollaboration",
+      "description": "Multi-creator live co-hosting invite.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "streamId": { "type": "string", "maxLength": 128 },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["invited", "accepted", "declined", "ended"] }
+      },
+      "required": ["id", "streamId", "hostId", "guestId", "status"]
+    },
+    "Sponsorship": {
+      "title": "Sponsorship",
+      "description": "Brand sponsorship campaign listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 120 },
+        "budgetInr": { "type": "number" },
+        "category": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["open", "active", "completed"] }
+      },
+      "required": ["id", "brandName", "title", "budgetInr", "status"]
+    },
+    "SponsorshipApplication": {
+      "title": "SponsorshipApplication",
+      "description": "Creator application for a sponsorship campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sponsorshipId": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "pitch": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["applied", "accepted", "rejected", "completed"] }
+      },
+      "required": ["id", "sponsorshipId", "creatorId", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User real-time notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 240 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "title", "read", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Safety and content moderation report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["stream", "user", "message"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Streaming content category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "name"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "CEO-governed platform parameters, branding, feature flags, and monetization eligibility criteria.",
+      "type": "object",
+      "properties": {
+        "platformName": { "type": "string", "maxLength": 64 },
+        "tagline": { "type": "string", "maxLength": 120 },
+        "logoVariant": { "type": "string", "enum": ["signal_arrow", "minimal_pulse"] },
+        "creatorSharePct": { "type": "number" },
+        "platformFeePct": { "type": "number" },
+        "minWithdrawalInr": { "type": "number" },
+        "maxQuality": { "type": "string", "enum": ["720p", "1080p"] },
+        "maxConcurrentStreams": { "type": "number" },
+        "maxRegisteredCreatorsLimit": { "type": "number" },
+        "maintenanceMode": { "type": "boolean" },
+        "requireCreatorVerificationForLive": { "type": "boolean" }
+      },
+      "required": ["creatorSharePct", "platformFeePct", "minWithdrawalInr"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin & CEO audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["viewer", "creator", "admin", "ceo"] },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{uid}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Public user profiles."
+    },
+    "/profiles/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateProfile" },
+      "description": "Owner-only PII and KYC metadata."
+    },
+    "/ceo_registry/{uid}": {
+      "schema": { "$ref": "#/entities/CeoRegistry" },
+      "description": "Server-provisioned CEO clearance registry."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "CEO-appointed administrators and granular permissions."
+    },
+    "/ceo_login_history/{entryId}": {
+      "schema": { "$ref": "#/entities/CeoLoginActivity" },
+      "description": "CEO login and MFA audit history."
+    },
+    "/monetization_applications/{appId}": {
+      "schema": { "$ref": "#/entities/MonetizationApplication" },
+      "description": "Monetization applications governed by the CEO."
+    },
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/Channel" },
+      "description": "Creator channels."
+    },
+    "/channels/{channelId}/followers/{followerId}": {
+      "schema": { "$ref": "#/entities/Follower" },
+      "description": "Channel followers."
+    },
+    "/streams/{streamId}": {
+      "schema": { "$ref": "#/entities/Stream" },
+      "description": "Live-only stream metadata."
+    },
+    "/streams/{streamId}/viewers/{viewerId}": {
+      "schema": { "$ref": "#/entities/StreamViewer" },
+      "description": "Active stream viewer presence."
+    },
+    "/streams/{streamId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/LiveMessage" },
+      "description": "Real-time stream chat messages."
+    },
+    "/superchats/{superchatId}": {
+      "schema": { "$ref": "#/entities/Superchat" },
+      "description": "Verified Superchat transactions."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Financial ledger entries."
+    },
+    "/wallets/{creatorId}": {
+      "schema": { "$ref": "#/entities/CreatorWallet" },
+      "description": "Creator wallet balances."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "Creator payout requests."
+    },
+    "/fan_clubs/{channelId}": {
+      "schema": { "$ref": "#/entities/FanClub" },
+      "description": "Creator Fan Clubs."
+    },
+    "/fan_clubs/{channelId}/memberships/{memberId}": {
+      "schema": { "$ref": "#/entities/Membership" },
+      "description": "Fan Club memberships."
+    },
+    "/battles/{battleId}": {
+      "schema": { "$ref": "#/entities/CreatorBattle" },
+      "description": "Live Battle Mode sessions."
+    },
+    "/collaborations/{collabId}": {
+      "schema": { "$ref": "#/entities/CreatorCollaboration" },
+      "description": "Creator co-host invites."
+    },
+    "/sponsorships/{sponsorshipId}": {
+      "schema": { "$ref": "#/entities/Sponsorship" },
+      "description": "Brand sponsorship campaigns."
+    },
+    "/sponsorships/{sponsorshipId}/applications/{appId}": {
+      "schema": { "$ref": "#/entities/SponsorshipApplication" },
+      "description": "Creator sponsorship applications."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Moderation reports."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Stream categories."
+    },
+    "/platform_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Platform configuration settings."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable Admin & CEO audit logs."
+    }
+  }
+}
